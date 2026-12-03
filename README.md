@@ -1,36 +1,46 @@
-# RR Drimatra — v0.9.0
+# RR Drimatra v0.9.0
 
 **Snap your meal. Know your calories.**
 
-A Streamlit food-photo app that estimates portions, matches foods to USDA data, and tracks calories, macros, vitamins and minerals. Gemini analyses the photos in this version.
+People who track what they eat usually can't weigh their food when they eat out, at work or with
+friends, and typing in every ingredient takes long enough that most give up. I built RR Drimatra so
+you can log a meal from a photo instead.
+
+It's a Streamlit app. You upload or capture photos of a meal, Gemini analyses them to name the foods,
+an experimental local model estimates the plate's weight, and USDA data gives calories, macros,
+vitamins and minerals. You review every food and weight before saving, so what you get is an estimate
+that you can correct, not a measurement.
 
 Docs: [rollout playbook](docs/vendor-evaluation-playbook.md) · [privacy and consent](docs/privacy-and-consent.md) · [integration spec](docs/integration-spec.md) · [pilot UAT plan](docs/pilot-uat-plan.md) · [problem statement](docs/problem-statement.md) · [user stories](docs/user-stories.md) · [accuracy evaluation](evaluation/README.md)
 
 ## The implementation case: a health plan's member wellness benefit
 
-**Client.** A health insurer (hypothetical) wants to offer photo meal logging to its members as an
-optional wellness benefit, with members able to share daily nutrition totals with the plan's coaching
-platform.
+I also wrote the project up as an implementation case. The client is a health insurer, and it is
+hypothetical. It wants to offer photo meal logging to its members as an optional wellness benefit,
+with members able to share daily nutrition totals with the plan's coaching platform.
 
-**The three questions, and how each is answered:**
+The case asks three questions.
 
-1. **Is it accurate enough?** The acceptance criteria are agreed first: at least 20 meals, median
-   calorie error at most 20%, and at least half of meals within 20%. The app's real pipeline is then
-   benchmarked on meals with known calories, and the decision is made in code (`evaluation/acceptance.py`).
-   The review found the FoodCNN weight model was trained on the public Nutrition5k dishes, so testing it
-   there would overstate its accuracy, and the check refuses that evidence.
-2. **Is member data handled properly?** [Privacy and consent requirements](docs/privacy-and-consent.md)
-   for the plan's compliance team. They cover a data inventory checked against the code, 12 requirements,
-   and what the data must never be used for. Sharing is opt-in and versioned, and stops on withdrawal.
-   Only one minimised record per day leaves the device, with no photos, food names or times of day, and
-   the member ID is replaced by an HMAC reference.
-3. **Does it integrate safely?** An [integration spec](docs/integration-spec.md) with a
-   [JSON Schema](docs/meal-summary.schema.json), plus a tested reference implementation,
-   `wellness_export.py`. It validates before sending, makes resends idempotent, retries with backoff,
-   never retries a rejected batch, and holds undeliverable batches as dead letters.
+**Is it accurate enough?** The acceptance criteria are agreed first: at least 20 meals, median
+calorie error at most 20%, and at least half of meals within 20%. The app's real pipeline is then
+benchmarked on meals with known calories, and the decision is made in code
+(`evaluation/acceptance.py`). The review found that the FoodCNN weight model was trained on the public
+Nutrition5k dishes, so testing it there would overstate its accuracy, and the check refuses that
+evidence.
 
-A [pilot UAT plan](docs/pilot-uat-plan.md) has 31 cases, each traced to a requirement and an automated
-test. The [rollout playbook](docs/vendor-evaluation-playbook.md) ties it all together.
+**Is member data handled properly?** The [privacy and consent requirements](docs/privacy-and-consent.md)
+are written for the plan's compliance team. They cover a data inventory checked against the code,
+12 requirements, and what the data must never be used for. Sharing is opt-in and versioned, and stops
+on withdrawal. Only one minimised record per day leaves the device, with no photos, food names or times
+of day, and the member ID is replaced by an HMAC reference.
+
+**Does it integrate safely?** There is an [integration spec](docs/integration-spec.md) with a
+[JSON Schema](docs/meal-summary.schema.json), plus a tested reference implementation,
+`wellness_export.py`. It validates before sending, makes resends idempotent, retries with backoff,
+never retries a rejected batch, and holds undeliverable batches as dead letters.
+
+The [pilot UAT plan](docs/pilot-uat-plan.md) has 31 cases, each traced to a requirement and an
+automated test, and the [rollout playbook](docs/vendor-evaluation-playbook.md) ties it all together.
 
 ```bash
 # Build the daily summary batch for the sample member (synthetic diary and consent)
@@ -94,12 +104,12 @@ Viewing, saving and deleting browser history does not send the diary to Python. 
 
 ## Accuracy
 
-Calorie accuracy is measured with [`evaluation/meal_benchmark.py`](evaluation/README.md), which runs this
-app's own pipeline on meals whose calories are known and reports median percentage error and the share
-of meals within 20%, for photo-only portions and for FoodCNN-weighted portions. It supports your own
-weighed meals and a reproducible sample of Nutrition5k test dishes. FoodCNN was trained on almost all
-Nutrition5k dishes, so Nutrition5k is used with photo-only portions; your own meals are the fair test
-of the weight model. No accuracy figure is claimed until a run is recorded here.
+Calorie accuracy is measured with [`evaluation/meal_benchmark.py`](evaluation/README.md). It runs this
+app's own pipeline on meals whose calories are known, and it reports median percentage error and the
+share of meals within 20%, for photo-only portions and for FoodCNN-weighted portions. It supports your
+own weighed meals and a reproducible sample of Nutrition5k test dishes. FoodCNN was trained on almost
+all Nutrition5k dishes, so Nutrition5k is used with photo-only portions, and your own meals are the
+fair test of the weight model. I haven't recorded a run yet, so no accuracy figure is claimed here.
 
 Then turn a run into a decision against the agreed criteria:
 
